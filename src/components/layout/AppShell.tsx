@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
 import {
   LayoutDashboardIcon,
@@ -8,9 +8,11 @@ import {
   CreditCardIcon,
   LandmarkIcon,
   LogOutIcon,
+  PlusIcon,
 } from 'lucide-react';
 import { useAuth } from '@/auth/AuthProvider';
 import { Button } from '@/components/ui/button';
+import { TransactionFormDialog } from '@/components/transactions/TransactionFormDialog';
 import { cn } from '@/lib/utils';
 
 const NAV_ITEMS = [
@@ -24,6 +26,7 @@ const NAV_ITEMS = [
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { session, signOut } = useAuth();
+  const [quickAddOpen, setQuickAddOpen] = useState(false);
 
   return (
     <div className="flex min-h-screen bg-muted/20">
@@ -90,6 +93,17 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
         <main className="flex-1 p-4 md:p-6">{children}</main>
       </div>
+
+      <Button
+        size="icon"
+        onClick={() => setQuickAddOpen(true)}
+        aria-label="Add transaction"
+        title="Add transaction"
+        className="fixed right-5 bottom-5 z-40 size-14 rounded-full shadow-lg hover:shadow-xl md:right-8 md:bottom-8"
+      >
+        <PlusIcon className="size-6" />
+      </Button>
+      <TransactionFormDialog open={quickAddOpen} onOpenChange={setQuickAddOpen} />
     </div>
   );
 }
