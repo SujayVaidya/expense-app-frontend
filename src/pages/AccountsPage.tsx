@@ -21,8 +21,10 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { EmptyState, ErrorState, LoadingState } from '@/components/shared/QueryStates';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
+import { JsonImportExport } from '@/components/shared/JsonImportExport';
 import { AccountFormDialog } from '@/components/accounts/AccountFormDialog';
-import { useAccounts, useDeactivateAccount } from '@/hooks/useAccounts';
+import { useAccounts, useCreateAccount, useDeactivateAccount } from '@/hooks/useAccounts';
+import { ACCOUNT_IMPORT_TEMPLATE, parseAccountRow } from '@/lib/importSchemas';
 import { formatMoney } from '@/lib/money';
 import { friendlyErrorMessage } from '@/lib/api-error';
 import type { Account } from '@/types/api';
@@ -38,6 +40,7 @@ const ACCOUNT_TYPE_LABEL: Record<Account['type'], string> = {
 export default function AccountsPage() {
   const { data: accounts, isLoading, isError, error, refetch } = useAccounts();
   const deactivateAccount = useDeactivateAccount();
+  const createAccount = useCreateAccount();
 
   const [formOpen, setFormOpen] = useState(false);
   const [editingAccount, setEditingAccount] = useState<Account | undefined>(undefined);
@@ -74,10 +77,21 @@ export default function AccountsPage() {
           <h1 className="text-lg font-semibold">Accounts</h1>
           <p className="text-sm text-muted-foreground">Bank, cash, and investment accounts.</p>
         </div>
-        <Button onClick={openCreateDialog}>
-          <PlusIcon />
-          Add account
-        </Button>
+        <div className="flex gap-2">
+          <JsonImportExport
+            entityLabelPlural="accounts"
+            template={ACCOUNT_IMPORT_TEMPLATE}
+            importRow={async (row) => {
+              const payload = parseAccountRow(row);
+              await createAccount.mutateAsync(payload);
+              return payload.name;
+            }}
+          />
+          <Button onClick={openCreateDialog}>
+            <PlusIcon />
+            Add account
+          </Button>
+        </div>
       </div>
 
       <Card className="overflow-hidden">

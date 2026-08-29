@@ -13,15 +13,19 @@ import {
 } from '@/components/ui/select';
 import { EmptyState, ErrorState, LoadingState } from '@/components/shared/QueryStates';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
+import { JsonImportExport } from '@/components/shared/JsonImportExport';
 import { TransactionTable } from '@/components/transactions/TransactionTable';
 import { TransactionFormDialog } from '@/components/transactions/TransactionFormDialog';
 import { useAccounts } from '@/hooks/useAccounts';
 import { useCategories } from '@/hooks/useCategories';
+import { useLoans } from '@/hooks/useLoans';
 import {
+  useCreateTransaction,
   useDeleteTransaction,
   useTransactions,
   type TransactionFilters,
 } from '@/hooks/useTransactions';
+import { parseTransactionRow, TRANSACTION_IMPORT_TEMPLATE } from '@/lib/importSchemas';
 import { friendlyErrorMessage } from '@/lib/api-error';
 import type { Transaction, TransactionType } from '@/types/api';
 
@@ -45,8 +49,10 @@ export default function TransactionsPage() {
 
   const { data: accounts } = useAccounts();
   const { data: categories } = useCategories();
+  const { data: loans } = useLoans();
   const { data: result, isLoading, isError, error, refetch } = useTransactions(filters);
   const deleteTransaction = useDeleteTransaction();
+  const createTransaction = useCreateTransaction();
 
   const accountsById = useMemo(() => new Map((accounts ?? []).map((a) => [a.id, a])), [accounts]);
   const categoriesById = useMemo(
@@ -85,10 +91,25 @@ export default function TransactionsPage() {
             Every income, expense, transfer, refund, and debt payment.
           </p>
         </div>
-        <Button onClick={openCreateDialog}>
-          <PlusIcon />
-          Add transaction
-        </Button>
+        <div className="flex gap-2">
+          <JsonImportExport
+            entityLabelPlural="transactions"
+            template={TRANSACTION_IMPORT_TEMPLATE}
+            importRow={async (row) => {
+              const payload = parseTransactionRow(row, {
+                accounts: accounts ?? [],
+                categories: categories ?? [],
+                loans: loans ?? [],
+              });
+              await createTransaction.mutateAsync(payload);
+              return `${payload.type} — ${payload.description ?? payload.amount}`;
+            }}
+          />
+          <Button onClick={openCreateDialog}>
+            <PlusIcon />
+            Add transaction
+          </Button>
+        </div>
       </div>
 
       <Card className="p-4">

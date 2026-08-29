@@ -4,12 +4,15 @@ import { LandmarkIcon, PlusIcon } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState, LoadingState } from '@/components/shared/QueryStates';
+import { JsonImportExport } from '@/components/shared/JsonImportExport';
 import { LoanFormDialog } from '@/components/loans/LoanFormDialog';
-import { useLoans } from '@/hooks/useLoans';
+import { useCreateLoan, useLoans } from '@/hooks/useLoans';
+import { LOAN_IMPORT_TEMPLATE, parseLoanRow } from '@/lib/importSchemas';
 import { formatMoney } from '@/lib/money';
 
 export default function LoansPage() {
   const { data: loans, isLoading, isError, error, refetch } = useLoans();
+  const createLoan = useCreateLoan();
   const [formOpen, setFormOpen] = useState(false);
 
   return (
@@ -19,10 +22,21 @@ export default function LoansPage() {
           <h1 className="text-lg font-semibold">Loans</h1>
           <p className="text-sm text-muted-foreground">Principal, EMI, and payoff progress.</p>
         </div>
-        <Button onClick={() => setFormOpen(true)}>
-          <PlusIcon />
-          Add loan
-        </Button>
+        <div className="flex gap-2">
+          <JsonImportExport
+            entityLabelPlural="loans"
+            template={LOAN_IMPORT_TEMPLATE}
+            importRow={async (row) => {
+              const payload = parseLoanRow(row);
+              await createLoan.mutateAsync(payload);
+              return payload.name;
+            }}
+          />
+          <Button onClick={() => setFormOpen(true)}>
+            <PlusIcon />
+            Add loan
+          </Button>
+        </div>
       </div>
 
       {isLoading && <LoadingState rows={2} />}

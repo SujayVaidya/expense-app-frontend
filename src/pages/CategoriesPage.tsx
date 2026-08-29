@@ -1,12 +1,14 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { PlusIcon, TagIcon } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { EmptyState, ErrorState, LoadingState } from '@/components/shared/QueryStates';
+import { JsonImportExport } from '@/components/shared/JsonImportExport';
 import { CategoryFormDialog } from '@/components/categories/CategoryFormDialog';
-import { useCategories } from '@/hooks/useCategories';
+import { useCategories, useCreateCategory } from '@/hooks/useCategories';
+import { CATEGORY_IMPORT_TEMPLATE, parseCategoryRow } from '@/lib/importSchemas';
 import type { Category, CategoryType } from '@/types/api';
 
 function CategoryTree({ categories }: { categories: Category[] }) {
@@ -59,8 +61,17 @@ function CategoryTree({ categories }: { categories: Category[] }) {
 
 export default function CategoriesPage() {
   const { data: categories, isLoading, isError, error, refetch } = useCategories();
+  const createCategory = useCreateCategory();
   const [formOpen, setFormOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<CategoryType>('EXPENSE');
+
+  // Kept up to date so a parent category created earlier in the SAME import
+  // batch is resolvable by a later row referencing it by name, without
+  // waiting on a refetch.
+  const categoriesRef = useRef<Category[]>([]);
+  useEffect(() => {
+    categoriesRef.current = categories ?? [];
+  }, [categories]);
 
   return (
     <div className="space-y-6">
@@ -71,10 +82,22 @@ export default function CategoriesPage() {
             Organize transactions with income and expense categories.
           </p>
         </div>
-        <Button onClick={() => setFormOpen(true)}>
-          <PlusIcon />
-          Add category
-        </Button>
+        <div className="flex gap-2">
+          <JsonImportExport
+            entityLabelPlural="categories"
+            template={CATEGORY_IMPORT_TEMPLATE}
+            importRow={async (row) => {
+              const payload = parseCategoryRow(row, categoriesRef.current);
+              const created = await createCategory.mutateAsync(payload);
+              categoriesRef.current = [...categoriesRef.current, created];
+              return created.name;
+            }}
+          />
+          <Button onClick={() => setFormOpen(true)}>
+            <PlusIcon />
+            Add category
+          </Button>
+        </div>
       </div>
 
       {isLoading && <LoadingState rows={3} />}

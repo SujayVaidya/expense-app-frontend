@@ -5,13 +5,16 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { EmptyState, ErrorState, LoadingState } from '@/components/shared/QueryStates';
+import { JsonImportExport } from '@/components/shared/JsonImportExport';
 import { CreditCardFormDialog } from '@/components/credit-cards/CreditCardFormDialog';
 import { UtilizationMeter } from '@/components/credit-cards/UtilizationMeter';
-import { useCreditCards } from '@/hooks/useCreditCards';
+import { useCreateCreditCard, useCreditCards } from '@/hooks/useCreditCards';
+import { CREDIT_CARD_IMPORT_TEMPLATE, parseCreditCardRow } from '@/lib/importSchemas';
 import { formatMoney } from '@/lib/money';
 
 export default function CreditCardsPage() {
   const { data: cards, isLoading, isError, error, refetch } = useCreditCards();
+  const createCreditCard = useCreateCreditCard();
   const [formOpen, setFormOpen] = useState(false);
 
   return (
@@ -23,10 +26,21 @@ export default function CreditCardsPage() {
             Outstanding balance, limits, and utilization.
           </p>
         </div>
-        <Button onClick={() => setFormOpen(true)}>
-          <PlusIcon />
-          Add credit card
-        </Button>
+        <div className="flex gap-2">
+          <JsonImportExport
+            entityLabelPlural="credit cards"
+            template={CREDIT_CARD_IMPORT_TEMPLATE}
+            importRow={async (row) => {
+              const payload = parseCreditCardRow(row);
+              await createCreditCard.mutateAsync(payload);
+              return payload.name;
+            }}
+          />
+          <Button onClick={() => setFormOpen(true)}>
+            <PlusIcon />
+            Add credit card
+          </Button>
+        </div>
       </div>
 
       {isLoading && <LoadingState rows={2} />}
